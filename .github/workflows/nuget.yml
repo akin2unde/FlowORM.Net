@@ -2,58 +2,73 @@ name: Publish NuGet Packages
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths:
+      - "Directory.Build.props"
+      - "src/**"
+      - "samples/**"
+      - "tests/**"
+      - "FlowORM.Net.slnx"
+      - ".github/workflows/nuget.yml"
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: nuget-publish
+  cancel-in-progress: false
 
 jobs:
   publish:
-    name: Build, Test and Publish
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up .NET 10
-        uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-
-      - name: Restore
-        run: dotnet restore FlowORM.Net.slnx
-
-      - name: Build
-        run: >
-          dotnet build FlowORM.Net.slnx
-          --configuration Release
-          --no-restore
-
-      - name: Test
-        run: >
-          dotnet test FlowORM.Net.slnx
-          --configuration Release
-          --no-build
-
-      - name: Pack
-        run: >
-          dotnet pack FlowORM.Net.slnx
-          --configuration Release
-          --no-build
-          --output ./artifacts
-
-      - name: Publish
+      - name: Get version and check tag
+        id: release
         shell: bash
         run: |
-          find ./artifacts \
-            -name "*.nupkg" \
-            ! -name "*.snupkg" \
-            -print0 |
-          while IFS= read -r -d '' package; do
-            dotnet nuget push "$package" \
-              --api-key "${{ secrets.NUGET_API_KEY }}" \
-              --source "https://api.nuget.org/v3/index.json" \
-              --skip-duplicate
+          VERSION=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' Directory.Build.props | head -1)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]] || exit 1
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          git fetch --tags
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore
+        if: steps.release.outputs.exists == 'false'
+        run: dotnet restore FlowORM.Net.slnx
+      - name: Build
+        if: steps.release.outputs.exists == 'false'
+        run: dotnet build FlowORM.Net.slnx -c Release --no-restore
+      - name: Test
+        if: steps.release.outputs.exists == 'false'
+        run: dotnet test FlowORM.Net.slnx -c Release --no-build
+      - name: Pack
+        if: steps.release.outputs.exists == 'false'
+        run: dotnet pack FlowORM.Net.slnx -c Release --no-build -o ./artifacts
+      - name: Publish to NuGet
+        if: steps.release.outputs.exists == 'false'
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          test -n "$NUGET_API_KEY"
+          shopt -s nullglob
+          packages=(./artifacts/*.nupkg)
+          (( ${#packages[@]} > 0 )) || exit 1
+          for package in "${packages[@]}"; do
+            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
+      - name: Create release tag
+        if: steps.release.outputs.exists == 'false'
+        run: |
+          git tag "${{ steps.release.outputs.tag }}" "$GITHUB_SHA"
+          git push origin "refs/tags/${{ steps.release.outputs.tag }}"
