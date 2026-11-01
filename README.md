@@ -1585,3 +1585,47 @@ reference-field filter operators. Do not publish as a cross-provider feature yet
 ### MongoDB reference-aware searching
 
 MongoDB uses an opt-in `$lookup` pipeline for one-level `[Reference]` search. `SearchReferences = true` searches configured reference fields, while `SearchFields = ["Customer.Name"]` explicitly requests that field. Normal searches use `Find` without lookup. A null, empty, or unmatched `CustomerCode` does not remove an invoice that matches its own fields. Multi-tenant lookups match both the referenced code and tenant when both models are tenant-scoped, including `RunReadAcrossTenants`. The pipeline is shared by `Select`, `SelectSingle`, and `Count`; joined results are not hydrated into model properties. Administrative scopes must be authorized by the calling application.
+
+
+## Opt-in reference validation (v0.1.20)
+
+Reference validation is separate from reference-aware searching. It is **never invoked automatically** by `IDataRepository.Save`. Your application explicitly decides whether to validate before saving. This feature is implemented using the existing workplace-style names: `ValidateReference`, `IReferenceRule<T>`, `ReferenceValidator`, and the static `ModelReferenceCache`.
+
+### Model and rule
+
+```csharp
+using System.Linq.Expressions;
+using FlowORM.Net.Models;
+using FlowORM.Net.ReferenceValidation;
+
+public sealed class ActiveCustomerRule : IReferenceRule<Customer>
+{
+    public Expression<Func<Customer, bool>> GetPredicate() =>
+        customer => customer.Status == CustomerStatus.Active;
+}
+
+public sealed class Invoice : DBModel
+{
+    [ValidateReference(typeof(Customer), nameof(Customer.Code),
+        Required = true, Rules = [typeof(ActiveCustomerRule)])]
+    public string CustomerCode { get; set; } = string.Empty;
+}
+```
+
+### Explicit validation in application code
+
+```csharp
+await ReferenceValidator.ValidateReference(invoice, repository);
+await repository.Save(invoice);
+
+// To intentionally bypass reference validation:
+await repository.Save(invoice);
+```
+
+The first validation of each model type lazily populates `ModelReferenceCache`. The cache is static, thread-safe, and needs no initialization or registration call. Subsequent validations reuse the cached metadata. `RunOn` defaults to `DataState.New` and `DataState.Changed`, so an unchanged reference is rechecked on an update. Deleted records are not validated by default. Empty optional references are skipped; `Required = true` rejects empty values. `InferRequired` also infers requiredness from non-nullable C# property declarations unless disabled.
+
+Rules implement `IReferenceRule<T>.GetPredicate()` and are combined with reference-key existence checks. The validator groups distinct keys by tenant and referenced property to reduce duplicate lookups. It throws `ReferenceValidationException` when a required or configured reference cannot be validated.
+
+**Tenant safety:** Validation is a separate application-triggered operation, not an administrative read scope. The validator checks tenant identity for non-global references when a tenant is available. The calling application must ensure the model's tenant is correctly resolved and that repository read permissions permit the intended lookup. Do not treat `RunReadAcrossTenants` as permission to save across tenants.
+
+**Limits:** Reference validation does not enforce a database foreign-key constraint or prevent a target from changing immediately after validation. Test tenant-aware lookups, provider-specific expression translation, and large batches in your deployment before using it for critical consistency checks. See `samples/FlowORM.Net.Sample.Api/Invoice.cs`, `ActiveCustomerReferenceRule.cs`, and `ReferenceValidationExamples.cs`.

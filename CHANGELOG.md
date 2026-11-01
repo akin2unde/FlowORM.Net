@@ -1,3 +1,9 @@
+## 0.1.20 - Reference validation documentation and sample
+
+- Documented explicit, opt-in reference validation and the static lazy metadata cache.
+- Added sample `Invoice`, `ActiveCustomerReferenceRule`, and `ReferenceValidationExamples` without changing existing save behavior.
+- Updated package version from 0.1.19 to 0.1.20.
+
 ## Unreleased
 
 - Make inherited `DBModel.Code` non-virtual and reject hidden `Code` declarations during metadata registration.

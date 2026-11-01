@@ -3,5 +3,5 @@
   <PackageId>FlowORM.Net.SqlServer</PackageId>
   <Description>SQL Server provider for FlowORM.Net.</Description>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../FlowORM.Net/FlowORM.Net.csproj"/><PackageReference Include="Microsoft.Data.SqlClient"/></ItemGroup>
+  <ItemGroup><PackageReference Include="System.Security.Cryptography.Pkcs" /><ProjectReference Include="../FlowORM.Net/FlowORM.Net.csproj" /><PackageReference Include="Microsoft.Data.SqlClient" /></ItemGroup>
 </Project>

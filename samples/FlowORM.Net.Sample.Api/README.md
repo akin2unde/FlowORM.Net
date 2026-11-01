@@ -719,3 +719,15 @@ The same dotted paths can be supplied through `SearchParam` and used for sorting
 ## Scoped work and no-count reads
 
 `ScopedExecutionExamples` is registered and demonstrates `IFlowOrmExecutor.Run`, mixed-model `Transaction`, and `Select(includeTotal: false)` for workers. It does not execute automatically. Existing request-scoped customer endpoints retain counted pagination. See the root README for tenant overrides, `TotalCalculated` and callback lifetime rules. The custom sample extension service observes the operation tenant through `FlowOrmExecutionContext`.
+
+
+### Opt-in reference validation
+
+See `Invoice.cs`, `ActiveCustomerReferenceRule.cs`, and `ReferenceValidationExamples.cs`.
+
+```csharp
+await ReferenceValidator.ValidateReference(invoice, repository);
+await repository.Save(invoice);
+```
+
+The rule requires an active customer. Validation is explicitly invoked by the application; normal `Save` never runs it automatically. Metadata is cached lazily in the static `ModelReferenceCache`.

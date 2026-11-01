@@ -9,7 +9,8 @@ coverage/
 *.nupkg
 *.snupkg
 .env
-
+.DS_Store
+**/.DS_Store
 # macOS Finder metadata
 .DS_Store
 **/.DS_Store
