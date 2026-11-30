@@ -149,6 +149,8 @@ public sealed class DBColumnMetadata
 
     }
 
+    internal EnumStorage? ActualSqlEnumStorage { get; set; }
+
     /// <summary>Code property.</summary>
     public bool IsCode
     {

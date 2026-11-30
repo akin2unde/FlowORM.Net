@@ -1374,7 +1374,7 @@ public sealed class SqlServerProvider : IDatabaseProvider, IDBQuery
                 column.PropertyType,
                 column.IsEnum,
                 column.UnderlyingType,
-                column.EnumStorage);
+                (column.ActualSqlEnumStorage ?? column.EnumStorage));
 
             column.Property.SetValue(
                 model,
@@ -1560,7 +1560,7 @@ public sealed class SqlServerProvider : IDatabaseProvider, IDBQuery
             return value;
         }
 
-        return column.EnumStorage == EnumStorage.String
+        return (column.ActualSqlEnumStorage ?? column.EnumStorage) == EnumStorage.String
             ? enumValue.ToString()
             : Convert.ToInt32(
                 enumValue,
@@ -1669,7 +1669,7 @@ public sealed class SqlServerProvider : IDatabaseProvider, IDBQuery
     {
         if (column.IsEnum)
         {
-            return column.EnumStorage == EnumStorage.String
+            return (column.ActualSqlEnumStorage ?? column.EnumStorage) == EnumStorage.String
                 ? typeof(string)
                 : typeof(int);
         }

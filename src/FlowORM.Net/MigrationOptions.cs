@@ -13,6 +13,9 @@ public sealed class MigrationOptions
 
     }
 
+    /// <summary>Physical dbo table names explicitly authorized for removal after model retirement.</summary>
+    public ICollection<string> TablesToDrop { get; } = new List<string>();
+
     /// <summary>Failure behavior.</summary>
     public MigrationFailureMode FailureMode
     {
@@ -21,6 +24,6 @@ public sealed class MigrationOptions
         set;
 
     }
-    =MigrationFailureMode.StopApplication;
+    =MigrationFailureMode.LogAndContinue;
 
 }

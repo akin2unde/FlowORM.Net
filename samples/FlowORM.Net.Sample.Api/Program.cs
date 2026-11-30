@@ -53,9 +53,10 @@ public static class Program
 
         var app = builder.Build();
 
-        await SynchronizeSchema(
-            app.Services,
-            app.Lifetime.ApplicationStopping);
+        if (provider == DatabaseType.MongoDb)
+        {
+            await SynchronizeSchema(app.Services, app.Lifetime.ApplicationStopping);
+        }
 
         var simpleOrmOptions = app.Services.GetRequiredService<FlowOrmOptions>();
 
@@ -104,7 +105,7 @@ public static class Program
         options.Concurrency.Enabled = configuration.GetValue(
             "FlowOrm:Concurrency:Enabled",
             true);
-        options.AutoMigration = true;
+        options.AutoMigration = configuration.GetValue("FlowOrm:AutoMigration", options.AutoMigration);
 
         options.Extensions.RequirePublish = configuration.GetValue(
             "FlowOrm:Extensions:RequirePublish",

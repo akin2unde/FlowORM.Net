@@ -19,6 +19,7 @@ using FlowORM.Net.Metadata;
 using FlowORM.Net.Models;
 
 using FlowORM.Net.Query;
+using FlowORM.Net.SqlServer.Migration;
 
 namespace FlowORM.Net.SqlServer;
 
@@ -36,6 +37,7 @@ public static class SqlServerRegistration
         s.AddScoped<IDBQuery>(x=>x.GetRequiredService<SqlServerProvider>());
 
         s.AddScoped<IDBSchemaSynchronizer,SqlServerSchemaSynchronizer>();
+        s.AddHostedService<SqlServerMigrationStartup>();
 
         s.AddScoped<SqlServerRuntimeProvider>();
         s.AddScoped<IRuntimeDatabaseProvider>(x => x.GetRequiredService<SqlServerRuntimeProvider>());

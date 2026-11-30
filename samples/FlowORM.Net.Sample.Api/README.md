@@ -552,15 +552,67 @@ search.OrderBy.Add(
 
 ## 8. Startup schema handling
 
-The sample discovers `DBModel` classes and registers their metadata before calling:
+The SQL Server provider discovers the registered models and awaits migration
+during startup. Set `FlowOrm:AutoMigration` to `false` to skip it.
 
-```csharp
-await synchronizer.Synchronize(cancellationToken);
+### Try the SQL Server migration sample
+
+Use a disposable database. Set your local SQL Server password in
+`FlowOrm__Password` before running the sample. The sample defaults to
+`localhost:1433`; set `FlowOrm__Host` and `FlowOrm__Port` for another instance.
+
+```bash
+FlowOrm__Provider=SqlServer FlowOrm__Database=FlowOrmMigrationSample \
+FlowOrm__AutoMigration=true dotnet run --project samples/FlowORM.Net.Sample.Api
 ```
 
-For SQL Server this performs relational schema synchronization according to the configured migration rules.
+The SQL login needs permission to create the database if it does not already exist,
+and sufficient permissions to read its schema and apply changes.
 
-For MongoDB it synchronizes ORM-managed indexes rather than attempting relational-style column migration.
+The models in `SqlMigrationModels.cs` create these SQL objects:
+
+| Table | Expected schema |
+|---|---|
+| `MigrationAccount` | Primary key on `(Tenant, AccountNumber)`, unique FlowORM identity on `(Tenant, Code)`, and composite uniqueness on `(Tenant, Username, FullName)) |
+| `MigrationAccountEntry` | Two foreign keys to `MigrationAccount(Tenant, Code)` and an index on `(Tenant, AccountCode, PostedAt DESC)` |
+
+After the first start, connect to `FlowOrmMigrationSample` and run:
+
+```sql
+EXEC sys.sp_help N'dbo.MigrationAccount';
+EXEC sys.sp_help N'dbo.MigrationAccountEntry';
+SELECT TOP (20) * FROM dbo.__DBMigrationLog ORDER BY StartedAt DESC;
+
+INSERT dbo.MigrationAccount
+    (Tenant, Code, AccountNumber, Username, FullName, Status, LegacyNote, Version, CreatedAt)
+VALUES
+    (N'DEMO', N'ACC-1', N'1001', N'ada', N'Ada Okafor', 1, N'Keep this value', 1, SYSUTCDATETIME());
+
+INSERT dbo.MigrationAccountEntry
+    (Tenant, Code, AccountCode, BillingAccountCode, PostedAt, Version, CreatedAt)
+VALUES
+    (N'DEMO', N'ENTRY-1', N'ACC-1', N'ACC-1', SYSUTCDATETIME(), 1, SYSUTCDATETIME());
+```
+
+Try these model edits one at a time and restart after each one:
+
+1. Expand `MigrationAccount.FullName` from size `100` to `120`. Check the new size
+   and confirm the existing account survived.
+2. Change `Status` to `EnumStorage.String` and restart. The populated column is
+   preserved and the migration log explains why. Add `[ConvertEnumStorage]` to
+   `Status` and restart again. The value `1` becomes `Active`.
+3. Remove the `LegacyNote` property and restart. The log reports the populated
+   column was preserved. Add `[ForceRemoveColumn("LegacyNote")]` to
+   `MigrationAccount` and restart to drop it.
+4. Restart without editing any models. Inspect the latest summary to verify
+   the tables already match.
+
+To retire a whole table, remove its model and explicitly authorize its physical SQL
+name with `options.Migrations.TablesToDrop.Add("TableName")`. This option targets
+`dbo` tables. Existing references from retained tables must be resolved before the
+drop can succeed.
+
+The MongoDB sample continues to call its index synchronizer during startup.
 
 ## 9. Multi-tenancy
 

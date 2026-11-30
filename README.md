@@ -742,6 +742,11 @@ FlowORM's typed provider, runtime provider, validation service, and transaction 
 
 FlowORM can synchronize the database schema with model metadata when the application starts.
 
+For SQL Server, `AddFlowOrmSqlServer()` registers the startup migration.
+Set `options.AutoMigration = false` to skip it for a deployment.
+See the [Sample API migration walkthrough](samples/FlowORM.Net.Sample.Api/README.md#try-the-sql-server-migration-sample)
+for a custom primary key, composite uniqueness, foreign keys, and safe schema changes.
+
 Depending on the provider and configuration, synchronization can handle changes such as:
 
 - tables/collections
